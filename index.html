@@ -649,6 +649,18 @@ a.svc-link[data-lang].lang-active{display:inline-flex}
 }
 @media(max-width:600px){.services-list{padding:0 20px}}
 @media(max-width:800px){.ms-toggle{right:auto;left:10px;bottom:10px;padding:8px 11px;font-size:9px;min-height:34px;opacity:.85}}
+
+/* Brand refinement: readable controls and unobstructed contact actions. */
+.ms-toggle{left:18px;right:auto;bottom:max(18px,env(safe-area-inset-bottom));font-size:14px;min-height:44px;max-width:calc(100vw - 100px);z-index:191}
+.ms-h{font-family:'Playfair Display',Georgia,serif}
+.ms-scene{height:170vh}.ms-two{height:140vh}
+.nav-actions .nav-social{display:none}
+.nav-links a{font-size:14px}
+.svc-desc,.about-text,.pstep-d,.principle p,.faq-a{font-size:16px;line-height:1.75}
+.calc-pkg-features,.calc-chip{font-size:14px}
+@media(max-width:800px){.ms-scene{height:140vh}.ms-two{height:120vh}.ms-toggle{left:12px;right:auto;bottom:max(18px,env(safe-area-inset-bottom));font-size:12px;max-width:calc(100vw - 96px)}}
+.ms-off .ms-scene{height:80vh}
+@media(prefers-reduced-motion:reduce){.ms-scene{height:80vh}}
 </style>
 </head>
 <body>
