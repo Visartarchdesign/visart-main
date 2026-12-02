@@ -51,6 +51,7 @@ import { rejaOl, rejaMatn, rejaTugma, rejaTugmaBajar } from '../_lib/reja.js';
 import { normaKorsat, normaBelgila } from '../_lib/normaTasdiq.js';
 import { keyingiToshkent, guruhgaXabarVaHisobot, MUZLATISH_MATN } from '../_lib/botAvto.js';
 import { xatoYoz } from '../_lib/xato.js';
+import { kodTekshir } from '../_lib/guruhKod.js';
 import { targetMenyu, targetCb } from '../_lib/target.js';
 import { bolimBosh, bolimCb } from '../_lib/bolimlar.js';
 import { seoYangi, seoMedia, seoAvto, seoMatn, seoCb, domenSet, domenKorsat } from '../_lib/seoAgent.js';
@@ -178,6 +179,31 @@ async function handleObyektBuyrugi(env, msg) {
     });
     await tgSend(env.MIJOZ_BOT_TOKEN, chatId, `✅ Bu guruh obyekt №${obyektId} uchun MIJOZ guruhi sifatida bog'landi.`);
     await tgSend(env.MIJOZ_BOT_TOKEN, chatId, TANISH_MIJOZ);
+  } catch (e) {
+    await tgSend(env.MIJOZ_BOT_TOKEN, chatId, "⚠️ Bog'lashda xato yuz berdi, qayta urinib ko'ring.");
+  }
+}
+
+// Ilovadan olingan kod bilan guruhni ulash: guruhda `/ulash <kod>`. Kod prorab tomonidan ilovada yaratiladi
+// (imzolangan, 20 daqiqa, bitta obyekt+rol uchun), shuning uchun Telegram-admin shart emas.
+async function handleUlashBuyrugi(env, msg) {
+  const chatId = msg.chat.id;
+  const kod = (msg.text || '').replace(/^\/ulash(@\S+)?/i, '').trim();
+  const k = await kodTekshir(env, kod);
+  if (!k) {
+    await tgSend(env.MIJOZ_BOT_TOKEN, chatId, "⚠️ Kod noto'g'ri yoki muddati tugagan. Ilovada yangi kod oling.");
+    return;
+  }
+  try {
+    await sbFetch(env, `visart_loyiha_guruhlar?telegram_chat_id=eq.${chatId}`, { method: 'DELETE', prefer: 'return=minimal' }).catch(() => {});
+    await sbFetch(env, `usta_guruhlar?telegram_chat_id=eq.${chatId}`, { method: 'DELETE', prefer: 'return=minimal' }).catch(() => {});
+    await sbFetch(env, k.rol === 'm' ? 'visart_loyiha_guruhlar' : 'usta_guruhlar', {
+      method: 'POST',
+      prefer: 'resolution=merge-duplicates,return=minimal',
+      body: JSON.stringify([{ obyekt_id: k.obyektId, telegram_chat_id: chatId }]),
+    });
+    await tgSend(env.MIJOZ_BOT_TOKEN, chatId, `✅ Bu guruh obyekt №${k.obyektId} uchun ${k.rol === 'm' ? 'MIJOZ' : 'USTALAR'} guruhi sifatida bog'landi.`);
+    await tgSend(env.MIJOZ_BOT_TOKEN, chatId, k.rol === 'm' ? TANISH_MIJOZ : TANISH_USTA);
   } catch (e) {
     await tgSend(env.MIJOZ_BOT_TOKEN, chatId, "⚠️ Bog'lashda xato yuz berdi, qayta urinib ko'ring.");
   }
@@ -2384,6 +2410,8 @@ export async function onRequestPost({ request, env, waitUntil }) {
         /* /narx /loyiha /maslahat /obuna */
       } else if (msg.text.startsWith('/obyekt')) {
         await handleObyektBuyrugi(env, msg);
+      } else if (msg.text.startsWith('/ulash')) {
+        await handleUlashBuyrugi(env, msg);
       } else if (msg.text.startsWith('/ustalar')) {
         await handleUstalarBuyrugi(env, msg);
       } else if (msg.text.startsWith('/guruh') && isAdmin(env, msg.from && msg.from.id)) {
