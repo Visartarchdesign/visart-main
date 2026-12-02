@@ -114,7 +114,7 @@ export function obyektMatni({ nom, holat, harakat, hisob, boshqa = [] }) {
 
   if (hisob) {
     const muz = MUZ_RE.test(holat || '');
-    q.push(`\n📌 <b>Obyekt bo'yicha jami:</b>\n  Mijoz to'lagan: ${som(hisob.tolov)}\n  Mahsulotlarga sarflangan: ${som(hisob.sarf)}${hisob.xizmat ? `\n  Prorab xizmat haqi: ${som(hisob.xizmat)}` : ''}`);
+    q.push(`\n📌 <b>Obyekt bo'yicha jami:</b>\n  Mijoz to'lagan: ${som(hisob.tolov)}\n  Qurilish xarajatlari: ${som(hisob.sarf)}${hisob.xizmat ? `\n  Prorab xizmat haqi: ${som(hisob.xizmat)}` : ''}`);
     if (hisob.qoldiq < 0) q.push(`  ⚠️ <b>QARZ: ${som(-hisob.qoldiq)}</b>`);
     else q.push(`  💳 <b>Qoldiq: ${som(hisob.qoldiq)}</b>`);
     if (muz) q.push(`\n⏸ Obyekt muzlatilgan${hisob.qoldiq < 0 ? ` — ishlar davom etishi uchun ${som(-hisob.qoldiq)} qarzni to'lash kerak` : " — to'lov kutilmoqda"}.`);
