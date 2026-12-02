@@ -223,6 +223,18 @@ async function handle({ request, env }) {
     }
   } catch (e) { await xatoYoz(env, 'kunlik-xabar:jadval', e); }
 
+  // SINOV rejimi: ?obyekt=<id> -- faqat shu obyekt (boshqa guruhlarga TEGILMAYDI); &quruq=1 -- yubormay, matnni qaytaradi.
+  const faqatObyekt = (url.searchParams.get('obyekt') || '').trim();
+  const quruq = url.searchParams.get('quruq') === '1';
+  const quruqMatnlar = [];
+  if (faqatObyekt) {
+    rows = rows.filter((r) => String(r.obyekt_id) === faqatObyekt);
+    if (!rows.length) {
+      rows.push({ id: null, yuborildi: true, turi: 'sinov', guruh: 'obyekt', obyekt_id: faqatObyekt, matn: '', summa: 0 });
+      rows.push({ id: null, yuborildi: true, turi: 'sinov', guruh: 'moliya', obyekt_id: faqatObyekt, matn: '', summa: 0 });
+    }
+  }
+
   if (rows.length === 0) {
     await adminXabar(env, `ℹ️ Kunlik hisobot (${sanaUz()}): yuboriladigan hodisa yo'q, hech narsa yuborilmadi.`);
     return json({ ok: true, yuborilgan_guruhlar: 0, yuborilgan_hodisalar: 0 });
@@ -238,6 +250,7 @@ async function handle({ request, env }) {
   // yo'q bo'lsa yangi yuboriladi. Shunda test/qayta tekshiruv hisobotni bo'lib yubormaydi.
   const yuborVaYoz = async (guruh, kalit, sarlavha, items, mijozUchun, nomzodChatlar, tayyorMatn) => {
     const matn = tayyorMatn || digestMatni(sarlavha, items, mijozUchun);
+    if (quruq) { quruqMatnlar.push({ guruh, kalit, matn }); return { chatId: 0, tahrir: false }; }
     const kutilayotgan = items.filter((r) => !r.yuborildi).map((r) => r.id);
     const jr = await sbFetch(env, `kunlik_xabar_jurnali?sana=eq.${sana}&guruh=eq.${guruh}&obyekt_id=eq.${encodeURIComponent(kalit)}&select=*`).catch(() => null);
     const j = jr && jr[0];
@@ -317,6 +330,7 @@ async function handle({ request, env }) {
     yuborilganGuruhlar += 1; yuborilganHodisalar += items.length; if (r.tahrir) tahrirlanganlar += 1;
   }
 
+  if (quruq) return json({ ok: true, quruq: true, xabarlar: quruqMatnlar, sabab });
   const muammo = Object.entries(sabab);
   if (muammo.length) await xatoYoz(env, 'kunlik-xabar:yuborilmadi', muammo.map(([k, v]) => `${k}: ${v}`).join('; '));
   if (moliya.length && yuborilganHodisalar === 0 && !muammo.length) await xatoYoz(env, 'kunlik-xabar:moliya', 'moliya hisoboti hech kimga yetmadi');
