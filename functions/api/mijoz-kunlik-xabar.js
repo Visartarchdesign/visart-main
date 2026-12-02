@@ -20,6 +20,7 @@
 //    visart-events.js/mijoz-bot.js'da allaqachon bor)
 
 import { xatoYoz, yurakYoz, yurakTekshir, adminXabar, ruxsatRad } from '../_lib/xato.js';
+import { umumiyHisob, kunHarakatlari, obyektMatni } from '../_lib/kunlikTafsilot.js';
 
 const MOLIYA_KEY = '__moliya__'; // kunlik_xabar_jurnali'da obyekt_id ustuniga moliya guruhi uchun sentinel
 
@@ -72,7 +73,7 @@ async function findGuruhChatId(env, obyektId) {
 }
 
 function sanaUz() {
-  return new Date().toISOString().slice(0, 10);
+  return new Date(Date.now() + 5 * 3600 * 1000).toISOString().slice(0, 10); // Toshkent sanasi
 }
 
 // QAROR #29: visart-events.js'dagi bilan BIR XIL mantiq -- bir xil `turi`ga
@@ -203,6 +204,8 @@ async function handle({ request, env }) {
       { jadval: 'usta_tolovlari', turi: 'usta_avans', yorliq: "Ustaga avans/to'lov", eski: /avans|usta/i },
       // Prorab olgan pul (mualliflik nazorati / xizmat haqi): avval hisobotda umuman yo'q edi.
       // created_at ustuni tasdiqlanmagan -- `sana` (bugungi sana) bo'yicha olinadi.
+      { jadval: 'kontragent_tolovlari', turi: 'kontragent_tolov', yorliq: "Kontragentga to'lov", eski: /kontragent/i, bugunSana: true },
+      { jadval: 'zakazlar', ustun: 'avans', turi: 'zakaz_avans_jadval', yorliq: 'Buyurtma avansi', eski: /^zakaz_avans_jadval$/, bugunSana: true },
       { jadval: 'xizmat_tolovlar', turi: 'xizmat_haqi_olindi', yorliq: 'Prorab xizmat haqi (nazorat) olindi', eski: /xizmat|nazorat/i, bugunSana: true },
     ];
     for (const mb of MANBALAR) {
@@ -233,8 +236,8 @@ async function handle({ request, env }) {
   const sabab = {};
   // Bitta kun = bitta xabar: jurnalda bugungi xabar bor bo'lsa u TAHRIRLANADI (bugungi barcha hodisalar bilan),
   // yo'q bo'lsa yangi yuboriladi. Shunda test/qayta tekshiruv hisobotni bo'lib yubormaydi.
-  const yuborVaYoz = async (guruh, kalit, sarlavha, items, mijozUchun, nomzodChatlar) => {
-    const matn = digestMatni(sarlavha, items, mijozUchun);
+  const yuborVaYoz = async (guruh, kalit, sarlavha, items, mijozUchun, nomzodChatlar, tayyorMatn) => {
+    const matn = tayyorMatn || digestMatni(sarlavha, items, mijozUchun);
     const kutilayotgan = items.filter((r) => !r.yuborildi).map((r) => r.id);
     const jr = await sbFetch(env, `kunlik_xabar_jurnali?sana=eq.${sana}&guruh=eq.${guruh}&obyekt_id=eq.${encodeURIComponent(kalit)}&select=*`).catch(() => null);
     const j = jr && jr[0];
@@ -259,10 +262,43 @@ async function handle({ request, env }) {
     return null;
   };
   let tahrirlanganlar = 0;
-  if (moliya.length) {
-    const adminlar = String(env.ADMIN_TELEGRAM_IDS || '').split(',').map((x) => x.trim()).filter(Boolean);
-    const r = await yuborVaYoz('moliya', MOLIYA_KEY, '📊 Kunlik moliya hisoboti', moliya, false, [env.MOLIYA_GROUP_CHAT_ID, ...adminlar]);
-    if (r) { yuborilganGuruhlar += 1; yuborilganHodisalar += moliya.length; if (r.tahrir) tahrirlanganlar += 1; }
+  const adminlar = String(env.ADMIN_TELEGRAM_IDS || '').split(',').map((x) => x.trim()).filter(Boolean);
+
+  // Obyektli hodisalar: har obyekt uchun BATAFSIL xabar (kim qancha olgan, nimaga qancha ketgan, jami qoldiq/qarz).
+  const obIds = [...new Set(rows.filter((r) => r.obyekt_id).map((r) => String(r.obyekt_id)))];
+  let hisobMap = new Map(), harakatMap = new Map(), obInfo = new Map(), hisobTolaMi = false;
+  if (obIds.length) {
+    const boshK = new Date(Date.parse(`${sana}T00:00:00+05:00`)).toISOString();
+    try {
+      const inl = obIds.map((i) => encodeURIComponent(i)).join(',');
+      const [ob, hs, hr] = await Promise.all([
+        sbFetch(env, `obyektlar?id=in.(${inl})&select=id,nom,holat`).catch(() => []),
+        umumiyHisob(env, obIds).catch(() => ({ hisob: new Map(), to_liq: false })),
+        kunHarakatlari(env, sana, boshK, obIds).catch(() => new Map()),
+      ]);
+      obInfo = new Map((ob || []).map((o) => [String(o.id), o]));
+      hisobMap = hs.hisob; hisobTolaMi = hs.to_liq; harakatMap = hr;
+    } catch (e) { await xatoYoz(env, 'kunlik-xabar:tafsilot', e); }
+  }
+  const boshqaLar = (items) => items.filter((r) => r.id !== null && r.matn).map((r) => r.matn);
+  const obMatn = (id, items) => {
+    const info = obInfo.get(id) || {};
+    return obyektMatni({ nom: info.nom || `Obyekt №${id}`, holat: info.holat, harakat: harakatMap.get(id), hisob: hisobTolaMi ? hisobMap.get(id) : null, boshqa: boshqaLar(items) });
+  };
+
+  // Moliya guruhi: har obyekt alohida xabar (to'liq); obyektsiz hodisalar eski jamlangan usulda.
+  const moliyaChatlar = [env.MOLIYA_GROUP_CHAT_ID, ...adminlar];
+  for (const id of obIds) {
+    const items = moliya.filter((r) => String(r.obyekt_id) === id);
+    if (!items.length) continue;
+    const matn = `📊 <b>Kunlik moliya hisoboti</b> — ${sana}\n\n` + obMatn(id, items);
+    const r = await yuborVaYoz('moliya', `${MOLIYA_KEY}:${id}`, '', items, false, moliyaChatlar, matn);
+    if (r) { yuborilganGuruhlar += 1; yuborilganHodisalar += items.length; if (r.tahrir) tahrirlanganlar += 1; }
+  }
+  const obyektsiz = moliya.filter((r) => !r.obyekt_id);
+  if (obyektsiz.length) {
+    const r = await yuborVaYoz('moliya', MOLIYA_KEY, '📊 Kunlik moliya hisoboti', obyektsiz, false, moliyaChatlar);
+    if (r) { yuborilganGuruhlar += 1; yuborilganHodisalar += obyektsiz.length; if (r.tahrir) tahrirlanganlar += 1; }
   }
 
   const obyektlar = {};
@@ -275,7 +311,8 @@ async function handle({ request, env }) {
   for (const [obyektId, items] of Object.entries(obyektlar)) {
     const chatId = await findGuruhChatId(env, obyektId);
     if (!chatId) { sabab[obyektId] = 'mijoz_guruhi_bogalanmagan'; continue; } // keyingi kunga qoladi
-    const r = await yuborVaYoz('obyekt', obyektId, '📊 Kunlik hisobot', items, true, [chatId]);
+    const matn = "Assalomu alaykum, hurmatli mijozimiz! Xayrli kech! 🌆\n\n" + `📊 <b>Kunlik hisobot</b> — ${sana}\n\n` + obMatn(String(obyektId), items) + "\n\nTo'liq ma'lumotlarni Visart ilovasidan ko'rishingiz mumkin. 📱";
+    const r = await yuborVaYoz('obyekt', obyektId, '', items, true, [chatId], matn);
     if (!r) { sabab[obyektId] = `telegram_rad_etdi (chat ${chatId})`; continue; }
     yuborilganGuruhlar += 1; yuborilganHodisalar += items.length; if (r.tahrir) tahrirlanganlar += 1;
   }

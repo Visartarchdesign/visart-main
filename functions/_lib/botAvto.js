@@ -1,6 +1,7 @@
 // Bot avtomatikasi (cron /api/nashr-navbati ichidan): obyekt holati o'zgarsa mijozga xabar,
 // topshirilganda baho so'rovi, kunlik xulosa, javobsiz lid eslatmasi.
 import { xabarYubor } from './outbox.js';
+import { umumiyHisob } from './kunlikTafsilot.js';
 const raqam = (s) => String(s || '').replace(/\D/g, '');
 const esc = (s) => String(s == null ? '' : s).replace(/[<>&]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c]));
 const BITDI = /tugal|topshir|yakun|bitdi|заверш|сдан|done|complete/i;
@@ -157,7 +158,7 @@ export async function xulosaNavbatiniTekshir(env) {
 const BALANS_CHEGARALAR = [3, 2, 1]; // mln so'm
 const MUZ_RE = /muzlat|заморож|frozen/i;
 const sumFmt = (n) => Math.round(n).toLocaleString('ru-RU');
-export const MUZLATGAN_ESLATMA = (nom) => `⏸ Hurmatli mijoz, obyektingiz ("${esc(nom)}") hozirgi kunda ham muzlatilgan holatda — mablag' yetarli emasligi sababli qurilish ishlari to'xtab turibdi.\n\nIshlarni tezroq qayta boshlash va muddatlarni surib yubormaslik uchun, iltimos, navbatdagi to'lovni amalga oshiring. To'lov qabul qilingach, jamoamiz ishni darhol davom ettiradi. Savollaringiz bo'lsa, menejerimiz doimo aloqada. 🙏`;
+export const MUZLATGAN_ESLATMA = (nom, qarz = 0) => `⏸ Hurmatli mijoz, obyektingiz ("${esc(nom)}") hozirgi kunda ham muzlatilgan holatda — mablag' yetarli emasligi sababli qurilish ishlari to'xtab turibdi.${qarz > 0 ? `\n\n⚠️ Hozirgi qarz: <b>${sumFmt(qarz)} so'm</b>` : ''}\n\nIshlarni tezroq qayta boshlash va muddatlarni surib yubormaslik uchun, iltimos, navbatdagi to'lovni amalga oshiring. To'lov qabul qilingach, jamoamiz ishni darhol davom ettiradi. Savollaringiz bo'lsa, menejerimiz doimo aloqada. 🙏`;
 export const CHEGARA_ESLATMA = (nom, mln) => `💡 Hurmatli mijoz, obyektingiz ("${esc(nom)}") bo'yicha mablag' qoldig'i taxminan ${mln} million so'mgacha kamaydi.\n\nIshlar uzluksiz davom etishi va to'xtab qolmasligi uchun, iltimos, keyingi to'lovni oldindan rejalashtirib qo'ying. Rahmat! 🙏`;
 
 async function balanslar(env) {
@@ -205,7 +206,9 @@ export async function balansEslatma(env) {
       // kuniga 1 marta, 10:00 dan keyin; muzlatilgan kuni (birinchi ko'rilganda) o'tkazib yuboriladi
       if (!st.muzlat_sana) { await yoz(id, { muzlat_sana: bugun }); continue; }
       if (soat >= 10 && st.muzlat_sana !== bugun) {
-        await yubor(id, o.nom, MUZLATGAN_ESLATMA(o.nom), '⏸ Kunlik muzlatish eslatmasi');
+        let qarz = 0;
+        try { const hs = await umumiyHisob(env, [id]); const q = hs.to_liq && hs.hisob.get(id); if (q && q.qoldiq < 0) qarz = -q.qoldiq; } catch (e) { /* qarz ko'rsatilmaydi */ }
+        await yubor(id, o.nom, MUZLATGAN_ESLATMA(o.nom, qarz), '⏸ Kunlik muzlatish eslatmasi');
         await yoz(id, { muzlat_sana: bugun, chegara: null });
         nat.muzlat.push(o.nom);
       }
