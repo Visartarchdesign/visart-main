@@ -84,6 +84,7 @@ function turiNomi(turi) {
   if (turi === 'xarajat_qoshildi') return 'Xarajatlar';
   if (turi === 'tolov_qilindi') return "To'lovlar";
   if (turi === 'usta_avans') return 'Ustalarga avans/to\'lov';
+  if (turi === 'xizmat_haqi_olindi') return 'Prorab xizmat haqi (nazorat)';
   // "zakaz" so'zi mijozga tushunarliroq "buyurtma" bilan almashtiriladi
   // (Moliya ilovasi `type` qanday nom yuborishidan qat'iy nazar).
   const nomalangan = turi.replace(/zakaz/gi, 'buyurtma');
@@ -200,10 +201,13 @@ async function handle({ request, env }) {
       { jadval: 'xarajatlar', ustun: 'jami', turi: 'xarajat_qoshildi', yorliq: 'Xarajat', eski: /^xarajat/i },
       { jadval: 'tolovlar', turi: 'tolov_qilindi', yorliq: "To'lov", eski: /^tolov/i },
       { jadval: 'usta_tolovlari', turi: 'usta_avans', yorliq: "Ustaga avans/to'lov", eski: /avans|usta/i },
+      // Prorab olgan pul (mualliflik nazorati / xizmat haqi): avval hisobotda umuman yo'q edi.
+      // created_at ustuni tasdiqlanmagan -- `sana` (bugungi sana) bo'yicha olinadi.
+      { jadval: 'xizmat_tolovlar', turi: 'xizmat_haqi_olindi', yorliq: 'Prorab xizmat haqi (nazorat) olindi', eski: /xizmat|nazorat/i, bugunSana: true },
     ];
     for (const mb of MANBALAR) {
       let jr;
-      try { jr = await sbFetch(env, `${mb.jadval}?created_at=gte.${bosh}&select=obyekt_id,${mb.ustun || 'summa'}`); }
+      try { jr = await sbFetch(env, `${mb.jadval}?${mb.bugunSana ? `sana=eq.${sanaUz()}` : `created_at=gte.${bosh}`}&select=obyekt_id,${mb.ustun || 'summa'}`); }
       catch (e) { await xatoYoz(env, `kunlik-xabar:${mb.jadval}`, e); continue; } // shu manba uchun eski hodisalar qoladi
       rows = rows.filter((r) => !mb.eski.test(r.turi || '')); // jadvaldan olinganlar o'rnini bosadi (ikki marta sanalmasin)
       for (const u of jr || []) {
