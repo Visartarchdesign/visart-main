@@ -43,6 +43,7 @@ export async function umumiyHisob(env, ids) {
     const oy = Math.max(1, Math.ceil((Date.now() - new Date(o.sana || Date.now()).getTime()) / 86400000 / 30));
     v.xizUmumiy = o.xizmat_turi === 'foiz' ? v.sarf * (Number(o.xizmat_foiz) || 0) / 100 : o.xizmat_turi === 'oylik' ? (Number(o.xizmat_oylik) || 0) * oy : 0;
     v.xizQoldiq = v.xizUmumiy - v.xizmat;
+    v.xizTuri = o.xizmat_turi === 'foiz' ? `umumiy xarajatdan ${Number(o.xizmat_foiz) || 0}%` : o.xizmat_turi === 'oylik' ? 'oylik' : '';
   }
   return { hisob: out, to_liq: [t, x, z, u, k, xz].every((a) => a !== null) };
 }
@@ -133,7 +134,7 @@ export function obyektMatni({ nom, holat, harakat, hisob, boshqa = [], davr = 'B
 
   if (hisob) {
     const muz = MUZ_RE.test(holat || '');
-    q.push(`\n📌 <b>Obyekt bo'yicha jami:</b>\n  Mijoz to'lagan: ${som(hisob.tolov)}\n  Qurilish xarajatlari: ${som(hisob.sarf)}${hisob.xizmat || hisob.xizUmumiy ? `\n  Prorab xizmat haqi: olingan avans ${som(hisob.xizmat)}${hisob.xizUmumiy ? `, qoldiq: ${som(Math.max(0, hisob.xizQoldiq))}` : ''}` : ''}`);
+    q.push(`\n📌 <b>Obyekt bo'yicha jami:</b>\n  Mijoz to'lagan: ${som(hisob.tolov)}\n  Qurilish xarajatlari: ${som(hisob.sarf)}${hisob.xizmat || hisob.xizUmumiy ? `\n  Prorab xizmat haqi${hisob.xizTuri ? ` (${hisob.xizTuri})` : ''}: olingan avans ${som(hisob.xizmat)}${hisob.xizUmumiy ? ` (qoldiq: ${som(Math.max(0, hisob.xizQoldiq))})` : ''}` : ''}}`);
     if (hisob.qoldiq < 0) q.push(`  ⚠️ <b>QARZ: ${som(-hisob.qoldiq)}</b>`);
     else q.push(`  💳 <b>Qoldiq: ${som(hisob.qoldiq)}</b>`);
     if (muz) q.push(`\n⏸ Obyekt muzlatilgan${hisob.qoldiq < 0 ? ` — ishlar davom etishi uchun ${som(-hisob.qoldiq)} qarzni to'lash kerak` : " — to'lov kutilmoqda"}.`);
