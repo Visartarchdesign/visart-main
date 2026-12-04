@@ -44,9 +44,9 @@ export async function kunHarakatlari(env, sana, bosh, ids) {
   const f = `obyekt_id=${inList(ids)}`;
   const kun = `or=(sana.eq.${sana},created_at.gte.${bosh})`;
   const [xa, to, ut, kt, za, xz, us, ko] = await Promise.all([
-    safe(sb(env, `xarajatlar?${f}&${kun}&select=obyekt_id,kat,subkat,mahsulot,miqdor,birlik,jami&limit=2000`)),
-    safe(sb(env, `tolovlar?${f}&${kun}&select=obyekt_id,summa,turi,izoh&limit=500`)),
-    safe(sb(env, `usta_tolovlari?${f}&${kun}&select=obyekt_id,usta_id,summa,turi&limit=500`)),
+    safe(sb(env, `xarajatlar?${f}&${kun}&select=obyekt_id,kat,subkat,mahsulot,miqdor,birlik,jami,created_at&limit=2000`)),
+    safe(sb(env, `tolovlar?${f}&${kun}&select=obyekt_id,summa,turi,izoh,created_at&limit=500`)),
+    safe(sb(env, `usta_tolovlari?${f}&${kun}&select=obyekt_id,usta_id,summa,turi,created_at&limit=500`)),
     safe(sb(env, `kontragent_tolovlari?${f}&sana=eq.${sana}&select=obyekt_id,kontragent_id,summa,turi&limit=500`)),
     safe(sb(env, `zakazlar?${f}&sana=eq.${sana}&select=obyekt_id,nomi,avans,umumiy&limit=500`)),
     safe(sb(env, `xizmat_tolovlar?${f}&sana=eq.${sana}&select=obyekt_id,summa,izoh&limit=500`)),
@@ -85,7 +85,7 @@ function royxat(items, max = 12) {
 }
 
 // Obyekt bo'yicha kunlik batafsil matn (mijoz va moliya guruhlari uchun BIR XIL asos).
-export function obyektMatni({ nom, holat, harakat, hisob, boshqa = [] }) {
+export function obyektMatni({ nom, holat, harakat, hisob, boshqa = [], davr = 'Bugun' }) {
   const h = harakat || { xarajat: [], tolov: [], usta: [], kont: [], zakaz: [], xizmat: [] };
   const q = [];
   q.push(`🏗 <b>${esc(nom)}</b>`);
@@ -110,7 +110,7 @@ export function obyektMatni({ nom, holat, harakat, hisob, boshqa = [] }) {
   for (const b of boshqa) q.push(`\n• ${esc(b)}`);
 
   const kunChiqim = xarJami + ustaJami + kontJami + zakJami + xizJami;
-  if (h.tolov.length || kunChiqim) q.push(`\n📅 <b>Bugun:</b> kirim ${som(tolovJami)} · chiqim ${som(kunChiqim)}`);
+  if (h.tolov.length || kunChiqim) q.push(`\n📅 <b>${davr}:</b> kirim ${som(tolovJami)} · chiqim ${som(kunChiqim)}`);
 
   if (hisob) {
     const muz = MUZ_RE.test(holat || '');

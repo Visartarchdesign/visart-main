@@ -185,6 +185,28 @@ async function handle({ request, env }) {
     await adminXabar(env, `⏸ Kunlik hisobot (${sanaUz()}): 2026-10-13 gacha mijoz guruhlariga yuborilmaydi (yoqilgan sana).`);
     return json({ ok: true, kutilmoqda: 'boshlanish 2026-10-13' });
   }
+  // BIR MARTALIK to'ldirish: ?obyekt=<id>&dan=YYYY-MM-DD -- shu sanadan beri KECHKI (20:00 dan keyin kiritilgan),
+  // hisobotga tushmagan yozuvlar alohida xabar bilan mijoz guruhiga yuboriladi. &quruq=1 -- yubormay matnni qaytaradi.
+  const danP = (url.searchParams.get('dan') || '').trim();
+  const obP = (url.searchParams.get('obyekt') || '').trim();
+  if (danP && obP && /^\d{4}-\d{2}-\d{2}$/.test(danP)) {
+    const boshK = new Date(Date.parse(`${danP}T00:00:00+05:00`)).toISOString();
+    const kechki = (r) => new Date(Date.parse(r.created_at) + 5 * 3600e3).getUTCHours() >= 20;
+    const [ob, hs, hr] = await Promise.all([
+      sbFetch(env, `obyektlar?id=eq.${encodeURIComponent(obP)}&select=id,nom,holat`).catch(() => []),
+      umumiyHisob(env, [obP]),
+      kunHarakatlari(env, '1970-01-01', boshK, [obP]),
+    ]);
+    const h = hr.get(obP);
+    if (h) for (const k of ['xarajat', 'tolov', 'usta']) h[k] = h[k].filter(kechki);
+    const info = (ob && ob[0]) || {};
+    const matn = `📊 <b>Kechikkan yozuvlar</b> (${danP} dan beri; kechqurun kiritilgan, kunlik hisobotga tushmagan edi)\n\n` + obyektMatni({ nom: info.nom || `Obyekt №${obP}`, holat: info.holat, harakat: h, hisob: hs.to_liq ? hs.hisob.get(obP) : null, davr: 'Jami' }) + "\n\nTo'liq ma'lumotlarni Visart ilovasidan ko'rishingiz mumkin. 📱";
+    if (url.searchParams.get('quruq') === '1') return json({ ok: true, quruq: true, matn });
+    const chatId = await findGuruhChatId(env, obP);
+    if (!chatId) return json({ ok: false, error: 'mijoz_guruhi_bogalanmagan' });
+    const r = await tgSend(env.MIJOZ_BOT_TOKEN, chatId, matn, ILOVA_KB);
+    return json({ ok: !!r });
+  }
   let rows;
   try {
     rows = await sbFetch(env, `kunlik_hodisalar?created_at=gte.${BOSHLANISH}&or=(yuborildi.eq.false,yuborilgan_sana.eq.${sanaUz()})&select=*&order=created_at.asc`);
