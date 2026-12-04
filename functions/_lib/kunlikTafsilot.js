@@ -75,12 +75,12 @@ function guruhla(rows, kalitFn, summaFn) {
   }
   return [...m.values()].sort((a, b) => b.jami - a.jami);
 }
-const vaqt = (r) => {
-  if (!r.created_at) return '';
-  const d = new Date(Date.parse(r.created_at) + 5 * 3600e3);
+export const vaqtMs = (ms) => {
+  const d = new Date(ms + 5 * 3600e3);
   const p2 = (n) => String(n).padStart(2, '0');
   return `${p2(d.getUTCDate())}.${p2(d.getUTCMonth() + 1)} ${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())}`;
 };
+const vaqt = (r) => (r.created_at ? vaqtMs(Date.parse(r.created_at)) : '');
 // Alohida-alohida: vaqt + nom — summa (yangi yozuvlar oxirida)
 function qatorlar(rows, nomFn, summaFn, max = 15) {
   const a = [...rows].sort((x, y) => String(x.created_at || '').localeCompare(String(y.created_at || '')));
@@ -98,7 +98,7 @@ function royxat(items, max = 12) {
 }
 
 // Obyekt bo'yicha kunlik batafsil matn (mijoz va moliya guruhlari uchun BIR XIL asos).
-export function obyektMatni({ nom, holat, harakat, hisob, boshqa = [], davr = 'Bugun' }) {
+export function obyektMatni({ nom, holat, harakat, hisob, boshqa = [], davr = 'Bugun', oraliq = '' }) {
   const h = harakat || { xarajat: [], tolov: [], usta: [], kont: [], zakaz: [], xizmat: [] };
   const q = [];
   q.push(`🏗 <b>${esc(nom)}</b>`);
@@ -121,7 +121,7 @@ export function obyektMatni({ nom, holat, harakat, hisob, boshqa = [], davr = 'B
   for (const b of boshqa) q.push(`\n• ${esc(b)}`);
 
   const kunChiqim = xarJami + ustaJami + kontJami + zakJami + xizJami;
-  if (h.tolov.length || kunChiqim) q.push(`\n📅 <b>${davr}:</b> kirim ${som(tolovJami)} · chiqim ${som(kunChiqim)}`);
+  if (h.tolov.length || kunChiqim) q.push(`\n📅 <b>${davr}${oraliq ? ` (${oraliq})` : ''}:</b> kirim ${som(tolovJami)} · chiqim ${som(kunChiqim)}`);
 
   if (hisob) {
     const muz = MUZ_RE.test(holat || '');

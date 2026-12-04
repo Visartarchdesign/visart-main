@@ -20,7 +20,7 @@
 //    visart-events.js/mijoz-bot.js'da allaqachon bor)
 
 import { xatoYoz, yurakYoz, yurakTekshir, adminXabar, ruxsatRad } from '../_lib/xato.js';
-import { umumiyHisob, kunHarakatlari, obyektMatni } from '../_lib/kunlikTafsilot.js';
+import { umumiyHisob, kunHarakatlari, obyektMatni, vaqtMs } from '../_lib/kunlikTafsilot.js';
 
 const MOLIYA_KEY = '__moliya__'; // kunlik_xabar_jurnali'da obyekt_id ustuniga moliya guruhi uchun sentinel
 
@@ -192,15 +192,27 @@ async function handle({ request, env }) {
   if (danP && obP && /^\d{4}-\d{2}-\d{2}$/.test(danP)) {
     const boshK = new Date(Date.parse(`${danP}T00:00:00+05:00`)).toISOString();
     const kechki = (r) => new Date(Date.parse(r.created_at) + 5 * 3600e3).getUTCHours() >= 20;
+    const xdanMs = Date.parse(url.searchParams.get('xdan') || '');
+    const boshK2 = Number.isFinite(xdanMs) && xdanMs < Date.parse(boshK) ? new Date(xdanMs).toISOString() : boshK;
     const [ob, hs, hr] = await Promise.all([
       sbFetch(env, `obyektlar?id=eq.${encodeURIComponent(obP)}&select=id,nom,holat`).catch(() => []),
       umumiyHisob(env, [obP]),
-      kunHarakatlari(env, '1970-01-01', boshK, [obP]),
+      kunHarakatlari(env, '1970-01-01', boshK2, [obP]),
     ]);
     const h = hr.get(obP);
-    if (h && url.searchParams.get('hammasi') !== '1') for (const k of ['xarajat', 'tolov', 'usta']) h[k] = h[k].filter(kechki);
+    let oraliq = '';
+    if (h) {
+      const ms = (r) => Date.parse(r.created_at);
+      const xBosh = Date.parse(url.searchParams.get('xdan') || '') || 0; // xarajatlar shu vaqtdan KEYIN
+      if (url.searchParams.get('hammasi') !== '1') for (const k of ['xarajat', 'tolov', 'usta']) h[k] = h[k].filter(kechki);
+      for (const k of ['tolov', 'usta']) h[k] = h[k].filter((r) => ms(r) >= Date.parse(boshK));
+      if (xBosh) h.xarajat = h.xarajat.filter((r) => ms(r) > xBosh);
+      else h.xarajat = h.xarajat.filter((r) => ms(r) >= Date.parse(boshK));
+      const hammasi = [...h.xarajat, ...h.tolov, ...h.usta].map(ms).filter(Number.isFinite);
+      if (hammasi.length) oraliq = `${vaqtMs(Math.min(...hammasi))} dan ${vaqtMs(Math.max(...hammasi))} gacha`;
+    }
     const info = (ob && ob[0]) || {};
-    const matn = `📊 <b>Kechikkan yozuvlar</b> (${danP} dan beri)\n\n` + obyektMatni({ nom: info.nom || `Obyekt №${obP}`, holat: info.holat, harakat: h, hisob: hs.to_liq ? hs.hisob.get(obP) : null, davr: 'Jami' }) + "\n\nTo'liq ma'lumotlarni Visart ilovasidan ko'rishingiz mumkin. 📱";
+    const matn = `📊 <b>Kechikkan yozuvlar</b> (${danP} dan beri)\n\n` + obyektMatni({ nom: info.nom || `Obyekt №${obP}`, holat: info.holat, harakat: h, hisob: hs.to_liq ? hs.hisob.get(obP) : null, davr: 'Jami', oraliq }) + "\n\nTo'liq ma'lumotlarni Visart ilovasidan ko'rishingiz mumkin. 📱";
     if (url.searchParams.get('quruq') === '1') return json({ ok: true, quruq: true, matn });
     const chatId = await findGuruhChatId(env, obP);
     if (!chatId) return json({ ok: false, error: 'mijoz_guruhi_bogalanmagan' });
