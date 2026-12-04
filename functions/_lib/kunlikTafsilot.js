@@ -110,8 +110,7 @@ export function obyektMatni({ nom, holat, harakat, hisob, boshqa = [], davr = 'B
   }
   const ustaJami = h.usta.reduce((s, r) => s + (Number(r.summa) || 0), 0);
   if (h.usta.length) {
-    const g = guruhla(h.usta, (r) => String(r.mut || 'Usta').trim(), (r) => r.summa); // ism ko'rsatilmaydi, faqat yo'nalish
-    q.push(`\n👷 <b>Ustalarga to'langan (yo'nalish bo'yicha):</b> ${som(ustaJami)}\n${royxat(g)}`);
+    q.push(`\n👷 <b>Ustalarga to'langan:</b> ${som(ustaJami)}\n${qatorlar(h.usta, (r) => `${String(r.mut || 'Usta').trim()}${r.turi ? ` (${r.turi})` : ''}`, (r) => r.summa)}`); // ism ko'rsatilmaydi, faqat yo'nalish
   }
   const kontJami = h.kont.reduce((s, r) => s + (Number(r.summa) || 0), 0);
   if (h.kont.length) q.push(`\n🏢 <b>Kontragentlarga:</b> ${som(kontJami)}\n${royxat(guruhla(h.kont, (r) => r.nomi, (r) => r.summa))}`);

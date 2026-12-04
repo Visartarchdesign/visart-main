@@ -198,9 +198,9 @@ async function handle({ request, env }) {
       kunHarakatlari(env, '1970-01-01', boshK, [obP]),
     ]);
     const h = hr.get(obP);
-    if (h) for (const k of ['xarajat', 'tolov', 'usta']) h[k] = h[k].filter(kechki);
+    if (h && url.searchParams.get('hammasi') !== '1') for (const k of ['xarajat', 'tolov', 'usta']) h[k] = h[k].filter(kechki);
     const info = (ob && ob[0]) || {};
-    const matn = `📊 <b>Kechikkan yozuvlar</b> (${danP} dan beri; kechqurun kiritilgan, kunlik hisobotga tushmagan edi)\n\n` + obyektMatni({ nom: info.nom || `Obyekt №${obP}`, holat: info.holat, harakat: h, hisob: hs.to_liq ? hs.hisob.get(obP) : null, davr: 'Jami' }) + "\n\nTo'liq ma'lumotlarni Visart ilovasidan ko'rishingiz mumkin. 📱";
+    const matn = `📊 <b>Kechikkan yozuvlar</b> (${danP} dan beri)\n\n` + obyektMatni({ nom: info.nom || `Obyekt №${obP}`, holat: info.holat, harakat: h, hisob: hs.to_liq ? hs.hisob.get(obP) : null, davr: 'Jami' }) + "\n\nTo'liq ma'lumotlarni Visart ilovasidan ko'rishingiz mumkin. 📱";
     if (url.searchParams.get('quruq') === '1') return json({ ok: true, quruq: true, matn });
     const chatId = await findGuruhChatId(env, obP);
     if (!chatId) return json({ ok: false, error: 'mijoz_guruhi_bogalanmagan' });
