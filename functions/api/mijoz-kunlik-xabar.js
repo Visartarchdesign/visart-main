@@ -197,7 +197,8 @@ async function handle({ request, env }) {
   // Pul hodisalari (xarajat, to'lov, ustaga avans) Moliya ilovasi hodisasiga EMAS, jadvallarning o'ziga tayanadi:
   // hodisa kelmasa ham hisobotga tushadi. Jadval o'qilmasa -- eski hodisalar yo'li ishlayveradi.
   try {
-    const bosh = new Date(Date.parse(`${sanaUz()}T00:00:00+05:00`)).toISOString();
+    // Oyna: kechagi 20:00 (Toshkent) dan -- kech kiritilgan (20:00 dan keyin) yozuvlar ertasi kuni hisobotga tushadi, yo'qolmaydi.
+    const bosh = new Date(Date.parse(`${sanaUz()}T00:00:00+05:00`) - 4 * 3600e3).toISOString();
     const MANBALAR = [
       { jadval: 'xarajatlar', ustun: 'jami', turi: 'xarajat_qoshildi', yorliq: 'Xarajat', eski: /^xarajat/i },
       { jadval: 'tolovlar', turi: 'tolov_qilindi', yorliq: "To'lov", eski: /^tolov/i },
@@ -281,7 +282,7 @@ async function handle({ request, env }) {
   const obIds = [...new Set(rows.filter((r) => r.obyekt_id).map((r) => String(r.obyekt_id)))];
   let hisobMap = new Map(), harakatMap = new Map(), obInfo = new Map(), hisobTolaMi = false;
   if (obIds.length) {
-    const boshK = new Date(Date.parse(`${sana}T00:00:00+05:00`)).toISOString();
+    const boshK = new Date(Date.parse(`${sana}T00:00:00+05:00`) - 4 * 3600e3).toISOString(); // kechagi 20:00 dan
     try {
       const inl = obIds.map((i) => encodeURIComponent(i)).join(',');
       const [ob, hs, hr] = await Promise.all([
