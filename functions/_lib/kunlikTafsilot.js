@@ -44,7 +44,7 @@ export async function kunHarakatlari(env, sana, bosh, ids) {
   const f = `obyekt_id=${inList(ids)}`;
   const kun = `or=(sana.eq.${sana},created_at.gte.${bosh})`;
   const [xa, to, ut, kt, za, xz, us, ko] = await Promise.all([
-    safe(sb(env, `xarajatlar?${f}&${kun}&select=obyekt_id,kat,subkat,mahsulot,miqdor,birlik,jami,created_at&limit=2000`)),
+    safe(sb(env, `xarajatlar?${f}&${kun}&select=obyekt_id,kat,subkat,mahsulot,izoh,miqdor,birlik,jami,created_at&limit=2000`)),
     safe(sb(env, `tolovlar?${f}&${kun}&select=obyekt_id,summa,turi,izoh,created_at&limit=500`)),
     safe(sb(env, `usta_tolovlari?${f}&${kun}&select=obyekt_id,usta_id,summa,turi,created_at&limit=500`)),
     safe(sb(env, `kontragent_tolovlari?${f}&sana=eq.${sana}&select=obyekt_id,kontragent_id,summa,turi&limit=500`)),
@@ -75,6 +75,19 @@ function guruhla(rows, kalitFn, summaFn) {
   }
   return [...m.values()].sort((a, b) => b.jami - a.jami);
 }
+const vaqt = (r) => {
+  if (!r.created_at) return '';
+  const d = new Date(Date.parse(r.created_at) + 5 * 3600e3);
+  const p2 = (n) => String(n).padStart(2, '0');
+  return `${p2(d.getUTCDate())}.${p2(d.getUTCMonth() + 1)} ${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())}`;
+};
+// Alohida-alohida: vaqt + nom — summa (yangi yozuvlar oxirida)
+function qatorlar(rows, nomFn, summaFn, max = 15) {
+  const a = [...rows].sort((x, y) => String(x.created_at || '').localeCompare(String(y.created_at || '')));
+  const k = a.slice(0, max).map((r) => `  • ${vaqt(r)} ${esc(nomFn(r))} — ${som(summaFn(r))}`.replace('•  ', '• '));
+  if (a.length > max) k.push(`  • yana ${a.length - max} ta — ${som(a.slice(max).reduce((t, r) => t + (Number(summaFn(r)) || 0), 0))}`);
+  return k.join('\n');
+}
 function royxat(items, max = 12) {
   const korsat = items.slice(0, max).map((e) => `  • ${esc(e.nom)}${e.soni > 1 ? ` (${e.soni} ta)` : ''} — ${som(e.jami)}`);
   if (items.length > max) {
@@ -90,11 +103,10 @@ export function obyektMatni({ nom, holat, harakat, hisob, boshqa = [], davr = 'B
   const q = [];
   q.push(`🏗 <b>${esc(nom)}</b>`);
   const tolovJami = h.tolov.reduce((s, r) => s + (Number(r.summa) || 0), 0);
-  if (h.tolov.length) q.push(`\n💵 <b>Mijoz to'lovi:</b> ${som(tolovJami)}${h.tolov.some((r) => r.izoh) ? '\n' + royxat(h.tolov.map((r) => ({ nom: String(r.izoh || r.turi || "To'lov").trim(), jami: r.summa, soni: 1 }))) : ''}`);
+  if (h.tolov.length) q.push(`\n💵 <b>Mijoz to'lovi:</b> ${som(tolovJami)}\n${qatorlar(h.tolov, (r) => String(r.izoh || r.turi || "To'lov").trim(), (r) => r.summa)}`);
   const xarJami = h.xarajat.reduce((s, r) => s + (Number(r.jami) || 0), 0);
   if (h.xarajat.length) {
-    const g = guruhla(h.xarajat, (r) => String(r.mahsulot || r.subkat || r.kat || 'Xarajat').trim(), (r) => r.jami);
-    q.push(`\n🧱 <b>Xarajatlar:</b> ${som(xarJami)}\n${royxat(g)}`);
+    q.push(`\n🧱 <b>Xarajatlar:</b> ${som(xarJami)}\n${qatorlar(h.xarajat, (r) => { const m = String(r.mahsulot || r.subkat || r.kat || 'Xarajat').trim(); const iz = String(r.izoh || '').trim(); return iz && iz.toLowerCase() !== m.toLowerCase() ? `${m}: ${iz}` : m; }, (r) => r.jami)}`);
   }
   const ustaJami = h.usta.reduce((s, r) => s + (Number(r.summa) || 0), 0);
   if (h.usta.length) {
