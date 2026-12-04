@@ -134,7 +134,7 @@ export function obyektMatni({ nom, holat, harakat, hisob, boshqa = [], davr = 'B
 
   if (hisob) {
     const muz = MUZ_RE.test(holat || '');
-    q.push(`\n📌 <b>Obyekt bo'yicha jami:</b>\n  Mijoz to'lagan: ${som(hisob.tolov)}\n  Qurilish xarajatlari: ${som(hisob.sarf)}${hisob.xizmat || hisob.xizUmumiy ? `\n  Prorab xizmat haqi${hisob.xizTuri ? ` (${hisob.xizTuri})` : ''}: olingan avans ${som(hisob.xizmat)}${hisob.xizUmumiy ? ` (qoldiq: ${som(Math.max(0, hisob.xizQoldiq))})` : ''}` : ''}}`);
+    q.push(`\n📌 <b>Obyekt bo'yicha jami:</b>\n  Mijoz to'lagan: ${som(hisob.tolov)}\n  Qurilish xarajatlari: ${som(hisob.sarf)}${hisob.xizmat || hisob.xizUmumiy ? `\n  Prorab xizmat haqi${hisob.xizTuri ? ` (${hisob.xizTuri})` : ''}: olingan avans ${som(hisob.xizmat)}${hisob.xizUmumiy ? ` (qoldiq: ${som(Math.max(0, hisob.xizQoldiq))})` : ''}` : ''}`);
     if (hisob.qoldiq < 0) q.push(`  ⚠️ <b>QARZ: ${som(-hisob.qoldiq)}</b>`);
     else q.push(`  💳 <b>Qoldiq: ${som(hisob.qoldiq)}</b>`);
     if (muz) q.push(`\n⏸ Obyekt muzlatilgan${hisob.qoldiq < 0 ? ` — ishlar davom etishi uchun ${som(-hisob.qoldiq)} qarzni to'lash kerak` : " — to'lov kutilmoqda"}.`);
