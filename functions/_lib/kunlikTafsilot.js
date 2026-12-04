@@ -20,13 +20,14 @@ const inList = (ids) => `in.(${ids.map((i) => encodeURIComponent(String(i))).joi
 // Obyektlar bo'yicha umumiy hisob
 export async function umumiyHisob(env, ids) {
   const f = `obyekt_id=${inList(ids)}`;
-  const [t, x, z, u, k, xz] = await Promise.all([
+  const [t, x, z, u, k, xz, ob] = await Promise.all([
     safe(sb(env, `tolovlar?${f}&select=obyekt_id,summa&limit=50000`)),
     safe(sb(env, `xarajatlar?${f}&select=obyekt_id,jami&limit=50000`)),
     safe(sb(env, `zakazlar?${f}&select=obyekt_id,avans&limit=50000`)),
     safe(sb(env, `usta_tolovlari?${f}&select=obyekt_id,summa&limit=50000`)),
     safe(sb(env, `kontragent_tolovlari?${f}&select=obyekt_id,summa&limit=50000`)),
     safe(sb(env, `xizmat_tolovlar?${f}&select=obyekt_id,summa&limit=50000`)),
+    safe(sb(env, `obyektlar?id=${inList(ids)}&select=id,sana,xizmat_turi,xizmat_foiz,xizmat_oylik`)),
   ]);
   const out = new Map();
   const get = (id) => { const k2 = String(id); if (!out.has(k2)) out.set(k2, { tolov: 0, xarajat: 0, zakAvans: 0, usta: 0, kont: 0, xizmat: 0 }); return out.get(k2); };
@@ -35,6 +36,13 @@ export async function umumiyHisob(env, ids) {
   for (const v of out.values()) {
     v.sarf = v.xarajat + v.zakAvans + v.usta + v.kont;
     v.qoldiq = v.tolov - v.sarf - v.xizmat;
+  }
+  // Prorab xizmat haqi (nazorat) umumiy summasi -- ilovadagi xizmatHaqqiUmumiy bilan bir xil
+  for (const o of ob || []) {
+    const v = out.get(String(o.id)); if (!v) continue;
+    const oy = Math.max(1, Math.ceil((Date.now() - new Date(o.sana || Date.now()).getTime()) / 86400000 / 30));
+    v.xizUmumiy = o.xizmat_turi === 'foiz' ? v.sarf * (Number(o.xizmat_foiz) || 0) / 100 : o.xizmat_turi === 'oylik' ? (Number(o.xizmat_oylik) || 0) * oy : 0;
+    v.xizQoldiq = v.xizUmumiy - v.xizmat;
   }
   return { hisob: out, to_liq: [t, x, z, u, k, xz].every((a) => a !== null) };
 }
@@ -106,7 +114,7 @@ export function obyektMatni({ nom, holat, harakat, hisob, boshqa = [], davr = 'B
   if (h.tolov.length) q.push(`\n💵 <b>Mijoz to'lovi:</b> ${som(tolovJami)}\n${qatorlar(h.tolov, (r) => String(r.izoh || r.turi || "To'lov").trim(), (r) => r.summa)}`);
   const xarJami = h.xarajat.reduce((s, r) => s + (Number(r.jami) || 0), 0);
   if (h.xarajat.length) {
-    q.push(`\n🧱 <b>Xarajatlar:</b> ${som(xarJami)}\n${qatorlar(h.xarajat, (r) => { const m = String(r.mahsulot || r.subkat || r.kat || 'Xarajat').trim(); const iz = String(r.izoh || '').trim(); return iz && iz.toLowerCase() !== m.toLowerCase() ? `${m}: ${iz}` : m; }, (r) => r.jami)}`);
+    q.push(`\n🧱 <b>Xarajatlar:</b> ${som(xarJami)}\n${qatorlar(h.xarajat, (r) => { const m = String(r.mahsulot || r.subkat || r.kat || 'Xarajat').trim(); const iz = String(r.izoh || '').trim(); const nom = iz && iz.toLowerCase() !== m.toLowerCase() ? `${m}: ${iz}` : m; return Number(r.miqdor) > 0 ? `${nom} (${Number(r.miqdor)} ${r.birlik || 'dona'})` : nom; }, (r) => r.jami)}`);
   }
   const ustaJami = h.usta.reduce((s, r) => s + (Number(r.summa) || 0), 0);
   if (h.usta.length) {
@@ -125,7 +133,7 @@ export function obyektMatni({ nom, holat, harakat, hisob, boshqa = [], davr = 'B
 
   if (hisob) {
     const muz = MUZ_RE.test(holat || '');
-    q.push(`\n📌 <b>Obyekt bo'yicha jami:</b>\n  Mijoz to'lagan: ${som(hisob.tolov)}\n  Qurilish xarajatlari: ${som(hisob.sarf)}${hisob.xizmat ? `\n  Prorab xizmat haqi (olingan avans): ${som(hisob.xizmat)}` : ''}`);
+    q.push(`\n📌 <b>Obyekt bo'yicha jami:</b>\n  Mijoz to'lagan: ${som(hisob.tolov)}\n  Qurilish xarajatlari: ${som(hisob.sarf)}${hisob.xizmat || hisob.xizUmumiy ? `\n  Prorab xizmat haqi: olingan avans ${som(hisob.xizmat)}${hisob.xizUmumiy ? `, qoldiq: ${som(Math.max(0, hisob.xizQoldiq))}` : ''}` : ''}`);
     if (hisob.qoldiq < 0) q.push(`  ⚠️ <b>QARZ: ${som(-hisob.qoldiq)}</b>`);
     else q.push(`  💳 <b>Qoldiq: ${som(hisob.qoldiq)}</b>`);
     if (muz) q.push(`\n⏸ Obyekt muzlatilgan${hisob.qoldiq < 0 ? ` — ishlar davom etishi uchun ${som(-hisob.qoldiq)} qarzni to'lash kerak` : " — to'lov kutilmoqda"}.`);
