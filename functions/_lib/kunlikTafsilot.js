@@ -90,7 +90,7 @@ export function obyektMatni({ nom, holat, harakat, hisob, boshqa = [], davr = 'B
   const q = [];
   q.push(`🏗 <b>${esc(nom)}</b>`);
   const tolovJami = h.tolov.reduce((s, r) => s + (Number(r.summa) || 0), 0);
-  if (h.tolov.length) q.push(`\n💵 <b>Mijoz to'lovi:</b> ${som(tolovJami)}`);
+  if (h.tolov.length) q.push(`\n💵 <b>Mijoz to'lovi:</b> ${som(tolovJami)}${h.tolov.some((r) => r.izoh) ? '\n' + royxat(h.tolov.map((r) => ({ nom: String(r.izoh || r.turi || "To'lov").trim(), jami: r.summa, soni: 1 }))) : ''}`);
   const xarJami = h.xarajat.reduce((s, r) => s + (Number(r.jami) || 0), 0);
   if (h.xarajat.length) {
     const g = guruhla(h.xarajat, (r) => String(r.mahsulot || r.subkat || r.kat || 'Xarajat').trim(), (r) => r.jami);
