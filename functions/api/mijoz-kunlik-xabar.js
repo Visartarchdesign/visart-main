@@ -125,7 +125,7 @@ function digestMatni(sarlavha, items, mijozUchun) {
   return (
     "Assalomu alaykum, hurmatli mijozimiz! Xayrli kech! 🌆\n\n" +
     tana +
-    "\n\nTo'liq ma'lumotlarni Visart ilovasidan ko'rishingiz mumkin. 📱"
+    "\n\n📲 <b>To'liq ma'lumot — Visart ilovasida</b>"
   );
 }
 
@@ -212,7 +212,7 @@ async function handle({ request, env }) {
       if (hammasi.length) oraliq = `${vaqtMs(Math.min(...hammasi))} dan ${vaqtMs(Math.max(...hammasi))} gacha`;
     }
     const info = (ob && ob[0]) || {};
-    const matn = `📊 <b>Kechikkan yozuvlar</b> (${danP} dan beri)\n\n` + obyektMatni({ nom: info.nom || `Obyekt №${obP}`, holat: info.holat, harakat: h, hisob: hs.to_liq ? hs.hisob.get(obP) : null, davr: 'Jami', oraliq }) + "\n\nTo'liq ma'lumotlarni Visart ilovasidan ko'rishingiz mumkin. 📱";
+    const matn = `📊 <b>Kechikkan yozuvlar</b> (${danP} dan beri)\n\n` + obyektMatni({ nom: info.nom || `Obyekt №${obP}`, holat: info.holat, harakat: h, hisob: hs.to_liq ? hs.hisob.get(obP) : null, davr: 'Jami', oraliq }) + "\n\n📲 <b>To'liq ma'lumot — Visart ilovasida</b>";
     if (url.searchParams.get('quruq') === '1') return json({ ok: true, quruq: true, matn });
     const chatId = await findGuruhChatId(env, obP);
     if (!chatId) return json({ ok: false, error: 'mijoz_guruhi_bogalanmagan' });
@@ -359,7 +359,7 @@ async function handle({ request, env }) {
   for (const [obyektId, items] of Object.entries(obyektlar)) {
     const chatId = await findGuruhChatId(env, obyektId);
     if (!chatId) { sabab[obyektId] = 'mijoz_guruhi_bogalanmagan'; continue; } // keyingi kunga qoladi
-    const matn = "Assalomu alaykum, hurmatli mijozimiz! Xayrli kech! 🌆\n\n" + `📊 <b>Kunlik hisobot</b> — ${sana}\n\n` + obMatn(String(obyektId), items) + "\n\nTo'liq ma'lumotlarni Visart ilovasidan ko'rishingiz mumkin. 📱";
+    const matn = "Assalomu alaykum, hurmatli mijozimiz! Xayrli kech! 🌆\n\n" + `📊 <b>Kunlik hisobot</b> — ${sana}\n\n` + obMatn(String(obyektId), items) + "\n\n📲 <b>To'liq ma'lumot — Visart ilovasida</b>";
     const r = await yuborVaYoz('obyekt', obyektId, '', items, true, [chatId], matn);
     if (!r) { sabab[obyektId] = `telegram_rad_etdi (chat ${chatId})`; continue; }
     yuborilganGuruhlar += 1; yuborilganHodisalar += items.length; if (r.tahrir) tahrirlanganlar += 1;
